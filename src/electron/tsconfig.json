@@ -1,5 +1,6 @@
 {
     "compilerOptions": {
+        "rootDir": "..",
         "outDir": "../../build",
         "target": "ES2015",
         "module": "commonjs",
@@ -23,6 +24,6 @@
         "isolatedModules": false,
         "skipLibCheck": true
     },
-    "include": ["."],
+    "include": ["./**/*", "../types/**/*"],
     "exclude": ["node_modules"]
 }

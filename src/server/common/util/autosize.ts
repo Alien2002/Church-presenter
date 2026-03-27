@@ -1,3 +1,5 @@
+import type { AutosizeTypes } from "../../../types/Autosize"
+
 const DEF_FONT_SIZE = 100
 export const MAX_FONT_SIZE = 800
 const MIN_FONT_SIZE = 10
@@ -7,9 +9,11 @@ const MIN_FONT_SIZE = 10
 // shrinkToFit: text is set font size by default, but can shrink if the text does not fit in the textbox
 // growToFit: text will grow to fill the entire textbox, but maximum the set font size
 
-export type AutosizeTypes = "shrinkToFit" | "growToFit"
+// Re-export type for backwards compatibility
+export type { AutosizeTypes } from "../../../types/Autosize"
+
 type Options = {
-    type?: AutosizeTypes | "none" // "shrinkToFit"
+    type?: AutosizeTypes // "shrinkToFit"
     textQuery?: string // all children by default (or self)
     defaultFontSize?: number // 50
     maxFontSize?: number // 800

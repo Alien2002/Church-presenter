@@ -220,7 +220,7 @@ export async function loadWindowContent(window: BrowserWindow, type: null | "out
             await waitForBundle()
             openDevTools(window)
         }
-        window.loadURL("http://localhost:3000").catch(loadingFailed)
+        window.loadURL("http://localhost:3001").catch(loadingFailed)
     }
 
     window.webContents.on("did-finish-load", () => {
@@ -261,7 +261,7 @@ const windowBounds = {
     get(): Rectangle {
         try {
             const bounds = config.get("bounds")
-            if (bounds?.width && bounds?.height) return bounds 
+            if (bounds?.width && bounds?.height) return bounds
         } catch (err) {
             console.warn("Failed to load saved bounds:", err)
         }
