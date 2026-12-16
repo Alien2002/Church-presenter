@@ -20,6 +20,7 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
+    import { resolveReferenceInput } from "./bookAliases"
     import { createScriptureShow, formatBibleText, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, outputIsScripture, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
@@ -317,7 +318,10 @@
         activeReference.book = bookNumber
 
         const currentData = data[previewBibleId]?.bibleData
-        if (!currentData) return
+        if (!currentData) {
+            playWhenLoaded = false
+            return
+        }
 
         // remove current data so loading shows again
         delete data[previewBibleId].bookData
@@ -339,7 +343,10 @@
         activeReference.chapters = chapterNumbers
 
         const currentData = data[previewBibleId]?.bookData
-        if (!currentData) return
+        if (!currentData) {
+            playWhenLoaded = false
+            return
+        }
 
         // remove current data so loading shows again
         delete data[previewBibleId].chapterData
@@ -509,6 +516,7 @@
     let selectAllTimeout: NodeJS.Timeout | null = null
     let freezeTimeout: NodeJS.Timeout | null = null
     let freezeInput: string | null = null
+    let lastSearchLength = 0
     async function referenceSearch() {
         if (selectAllTimeout) clearTimeout(selectAllTimeout)
 
@@ -520,6 +528,15 @@
             searchValue = freezeInput
             return
         }
+
+        // forgiving book names: abbreviations, small typos, Swahili/English names, "3 16" -> "3:16"
+        // (skipped while deleting, so the user can still erase an autocompleted name)
+        const isDeleting = searchValue.length < lastSearchLength
+        if (!isDeleting) {
+            const resolved = resolveReferenceInput(searchValue, books, $customScriptureBooks[previewBibleId] || [])
+            if (resolved !== null) searchValue = resolved
+        }
+        lastSearchLength = searchValue.length
 
         const multiReference = await parseMultiChapterReference(searchValue)
         if (multiReference) {
@@ -880,9 +897,11 @@
 
         const newSelection = moveSelection(lengths, selection, moveLeft)
 
+        // openBook loads the book & chapter first (a network request for API Bibles), and only then selects the new verses.
+        // Playing right away would send the old verses to the output again (it "blinks" without changing),
+        // so let openVerse play once the new verses are actually selected.
+        if (isActiveInOutput) playWhenLoaded = true
         openBook(newSelection.book, newSelection.chapters, [newSelection.verses])
-
-        if (isActiveInOutput) setTimeout(playScripture)
     }
 
     $: reference = getReference({ data, activeReference })
@@ -1047,7 +1066,7 @@
                                     draggable="true"
                                     on:mousedown={(e) => openVerse(updateVersesSelection(e, content.id))}
                                     on:click={(e) => openVerse(updateVersesSelection(e, content.id, true))}
-                                    on:click={(e) => (isActiveInOutput && !e.ctrlKey && !e.metaKey ? playScripture() : false)}
+                                    on:click={(e) => (isActiveInOutput && !e.ctrlKey && !e.metaKey ? setTimeout(playScripture) : false)}
                                     on:dblclick={(e) => (isActiveInOutput && !e.ctrlKey && !e.metaKey ? false : playScripture())}
                                     role="none"
                                 >

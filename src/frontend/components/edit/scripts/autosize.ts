@@ -1,4 +1,4 @@
-import type { AutosizeTypes } from "../../../types/Autosize"
+import type { AutosizeTypes } from "../../../../types/Autosize"
 
 const DEF_FONT_SIZE = 100
 export const MAX_FONT_SIZE = 800
@@ -9,7 +9,7 @@ const PRECISION = 5
 // growToFit: text will grow to fill the entire textbox, but maximum the set font size
 
 // Re-export type for backwards compatibility
-export type { AutosizeTypes } from "../../../types/Autosize"
+export type { AutosizeTypes } from "../../../../types/Autosize"
 
 type Options = {
     type?: AutosizeTypes // "shrinkToFit"

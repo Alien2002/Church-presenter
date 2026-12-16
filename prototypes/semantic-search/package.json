@@ -1,0 +1,14 @@
+{
+    "name": "semantic-search-prototype",
+    "private": true,
+    "type": "module",
+    "description": "Standalone prototype: offline semantic Bible search (not part of the app build)",
+    "scripts": {
+        "build-index": "node build-index.mjs",
+        "search": "node search.mjs",
+        "eval": "node eval.mjs"
+    },
+    "dependencies": {
+        "@huggingface/transformers": "^3.8.1"
+    }
+}

@@ -258,6 +258,7 @@
             }
             // Keep currentItems in sync but don't toggle show
             currentItems = clone(currentSlide.items || [])
+            timelineItems = new Map()
             transitioningBetween = false
             return
         }
@@ -271,6 +272,8 @@
                 // Only include items that need transitioning in currentItems
                 // Persistent items are rendered separately
                 currentItems = clone(currentSlide.items || [])
+                // new content: drop timeline copies of the previous content
+                timelineItems = new Map()
                 current = {
                     outSlide: clone(outSlide),
                     slideData: clone(slideData),
@@ -317,6 +320,12 @@
 
         function styleActions(actions: TimelineAction[]) {
             const itemStyleActions = actions.filter((a) => a.type === "style")
+            // nothing to animate: don't cache items, so the current slide content is always rendered
+            // (drawer scripture slides all share the key "temp-undefined", so a cached copy would freeze the output on the first verse)
+            if (!itemStyleActions.length) {
+                if (timelineItems.size) timelineItems = new Map()
+                return
+            }
             // group by style key
             const groupedActions = new Map<string, TimelineAction[]>()
             for (const action of itemStyleActions) {

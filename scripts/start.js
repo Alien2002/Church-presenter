@@ -6,10 +6,10 @@ process.env.NODE_ENV = "development"
 
 console.log("Starting FreeShow development environment...")
 
-// Kill any process on port 3000
+// Kill any process on port 3001
 try {
-    execSync("npx kill-port 3000", { stdio: "pipe" })
-    console.log("Cleared port 3000")
+    execSync("npx kill-port 3001", { stdio: "pipe" })
+    console.log("Cleared port 3001")
 } catch (e) {
     // Port might not be in use, that's okay
 }
