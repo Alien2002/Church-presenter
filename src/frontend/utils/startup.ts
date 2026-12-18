@@ -16,6 +16,7 @@ import { autoOpenLastUsedProfile, openProfileByName } from "./profile"
 import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./receivers"
 import { destroy, receive, send } from "./request"
 import { save, unsavedUpdater } from "./save"
+import { startObs } from "./obs"
 
 let initialized = false
 let startupProfile = ""
@@ -68,6 +69,8 @@ async function startupMain() {
 
     storeSubscriber()
     remoteListen()
+    // OBS control (if turned on)
+    startObs()
     checkStartupActions()
     startTracking()
     contentProviderSync()

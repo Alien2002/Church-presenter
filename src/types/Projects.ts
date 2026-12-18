@@ -17,6 +17,7 @@ export interface Project {
     archived?: boolean
     sectionsLocked?: boolean // if true, sections cannot be edited or removed
     sourcePath?: string // used to save directly to file import location
+    scriptureList?: { id: string; book: number | string; chapter: number | string; verse: (number | string)[]; reference: string; text: string }[] // scripture workspace service list
 }
 
 export interface ProjectShowRef extends ShowRef {

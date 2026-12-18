@@ -1,11 +1,35 @@
 import { defineConfig } from "vite"
 import { svelte } from "@sveltejs/vite-plugin-svelte"
 import sveltePreprocess from "svelte-preprocess"
+import fs from "fs"
+import path from "path"
+
+// Engine files for the scripture semantic search (ONNX Runtime WebAssembly).
+// They are too big to inline in bundle.js, so they are served as files from "build/ort/" (copied there on build).
+const ORT_FILES = ["ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm"]
+const ORT_DIR = path.resolve("node_modules/onnxruntime-web/dist")
+function onnxRuntimeFiles() {
+    return {
+        name: "onnx-runtime-files",
+        configureServer(server) {
+            server.middlewares.use("/build/ort", (req, res, next) => {
+                const name = (req.url || "").split("?")[0].replace(/^\//, "")
+                if (!ORT_FILES.includes(name)) return next()
+                res.setHeader("Content-Type", name.endsWith(".wasm") ? "application/wasm" : "text/javascript")
+                fs.createReadStream(path.join(ORT_DIR, name)).pipe(res)
+            })
+        },
+        generateBundle() {
+            ORT_FILES.forEach((name) => this.emitFile({ type: "asset", fileName: "ort/" + name, source: fs.readFileSync(path.join(ORT_DIR, name)) }))
+        }
+    }
+}
 
 const production = process.env.NODE_ENV === "production"
 
 export default defineConfig({
     plugins: [
+        onnxRuntimeFiles(),
         svelte({
             preprocess: sveltePreprocess({
                 typescript: {

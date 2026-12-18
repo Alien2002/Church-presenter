@@ -73,6 +73,7 @@ import {
     renamedShows,
     resized,
     saved,
+    scriptureHistory,
     scriptureSettings,
     scriptures,
     scripturesCache,
@@ -175,6 +176,7 @@ export function save(closeWhenFinished = false, customTriggers: SaveActions = {}
         eqPresets: get(eqPresets),
         effectsLibrary: get(effectsLibrary),
         special: get(special),
+        scriptureHistory: get(scriptureHistory),
         timeline: get(timeline),
         timecode: get(timecode),
         contentProviderData: get(contentProviderData)
@@ -451,6 +453,7 @@ const saveList: { [key in SaveList]: any } = {
     eqPresets: null,
     effectsLibrary: null,
     special,
+    scriptureHistory,
     timeline: null,
     timecode: null,
     companion: null,

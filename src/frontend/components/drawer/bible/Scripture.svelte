@@ -3,10 +3,10 @@
     import { ApiBible } from "json-bible/lib/api"
     import type { Verse } from "json-bible/lib/Bible"
     import type { VerseReference } from "json-bible/lib/reference"
-    import { onMount } from "svelte"
+    import { onMount, tick } from "svelte"
     import { sanitizeVerseText } from "../../../../common/scripture/sanitizeVerseText"
     import { defaultBibleBookNames } from "../../../converters/bebliaBible"
-    import { activeEdit, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureHistoryUsed, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
+    import { activeEdit, activePage, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureHistoryUsed, scriptureMode, scriptures, scriptureSettings, scriptureWorkspace, selected } from "../../../stores"
     import { wait } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import { clone } from "../../helpers/array"
@@ -20,11 +20,17 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
-    import { resolveReferenceInput } from "./bookAliases"
+    import { isAmbiguousBookPrefix, resolveReferenceInput } from "./bookAliases"
+    import ScriptureSidePanel from "./ScriptureSidePanel.svelte"
+    import type { ScriptureEntry } from "./scriptureEntries"
     import { createScriptureShow, formatBibleText, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, outputIsScripture, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
     export let searchValue: string
+    // shown in the middle area (scripture workspace): history is always visible beside the verses
+    export let workspace = false
+    // workspace: a second Bible shown under each verse
+    export let compareBibleId = ""
 
     $: activeScriptureId = active || ""
     $: activeScriptures = [activeScriptureId]
@@ -309,7 +315,14 @@
         } else openChapter([id])
     }
 
+    // loading is async (API Bibles fetch over the network): a newer open request makes older ones stop,
+    // so a slow earlier load can't overwrite what the user picked last
+    let loadToken = 0
+    let referenceSearchId = 0
+
     async function openBook(bookNumber?: number | string, chapterNumbers?: (number | string)[], verseNumbers?: (number | string)[][]) {
+        const token = ++loadToken
+
         // reset chapter and verse when changing book
         if (bookNumber && !chapterNumbers) activeReference.chapters = []
         if (bookNumber && !verseNumbers) activeReference.verses = []
@@ -330,12 +343,22 @@
         data = data
 
         // load new data
-        data[previewBibleId].bookData = await currentData.getBook(bookNumber)
+        // a request superseded while typing can ask for a chapter the new book doesn't have (e.g. Romans 53): ignore failures
+        let bookData: Awaited<ReturnType<typeof currentData.getBook>> | null = null
+        try {
+            bookData = await currentData.getBook(bookNumber)
+        } catch (err) {
+            console.warn("Could not load book:", bookNumber, err)
+        }
+        if (token !== loadToken || !bookData) return
+        data[previewBibleId].bookData = bookData
 
-        openChapter(chapterNumbers, verseNumbers)
+        await openChapter(chapterNumbers, verseNumbers)
     }
 
     async function openChapter(chapterNumbers?: (number | string)[], verseNumbers?: (number | string)[][]) {
+        const token = ++loadToken
+
         // reset verse when changing chapter
         if (chapterNumbers && !verseNumbers) activeReference.verses = []
 
@@ -358,7 +381,14 @@
         const chapterNumber = Number(chapterNumbers[chapterNumbers.length - 1])
         // const chapterId = chapterNumbers[chapterNumbers.length - 1]?.toString()
         // const chapterIndex = (chapters || []).findIndex((a) => a.number?.toString() === chapterId)
-        data[previewBibleId].chapterData = await currentData.getChapter(chapterNumber)
+        let chapterData: Awaited<ReturnType<typeof currentData.getChapter>> | null = null
+        try {
+            chapterData = await currentData.getChapter(chapterNumber)
+        } catch (err) {
+            console.warn("Could not load chapter:", chapterNumber, err)
+        }
+        if (token !== loadToken || !chapterData) return
+        data[previewBibleId].chapterData = chapterData
 
         // newToast(translateText("toast.chapter_undefined").replace("{}", chapter))
 
@@ -419,10 +449,41 @@
         openScripture.set(null)
     }
 
+    /// COMPARE (workspace) ///
+
+    let compareTexts: { [verseNumber: string]: string } = {}
+    let compareLoadedKey = ""
+    $: compareName = compareBibleId ? $scriptures[compareBibleId]?.customName || $scriptures[compareBibleId]?.name || "" : ""
+    $: if (workspace) loadCompare(compareBibleId, activeReference.book, activeReference.chapters[activeReference.chapters.length - 1])
+    async function loadCompare(id: string, book: number | string | null, chapter: number | string | undefined) {
+        const key = `${id}|${book}|${chapter}`
+        if (key === compareLoadedKey) return
+        compareLoadedKey = key
+        compareTexts = {}
+        if (!id || !book || !chapter || id === previewBibleId) return
+
+        try {
+            const bible = await loadJsonBible(id)
+            if (!bible) return
+            const bookData = await bible.getBook(Number(book))
+            const chapterData = await bookData.getChapter(Number(chapter))
+            if (compareLoadedKey !== key) return
+            compareTexts = Object.fromEntries(chapterData.data.verses.map((v: any) => [String(v.number), v.text]))
+        } catch (err) {
+            console.warn("Could not load comparison:", err)
+        }
+    }
+
     /// HISTORY ///
 
     let historyOpened = false
-    $: currentHistory = clone($scriptureHistory.filter((a) => a.id === previewBibleId)).reverse()
+    // all entries, whichever Bible they were shown from (book/chapter/verse numbers are the same in every Bible)
+    $: currentHistory = clone($scriptureHistory).reverse()
+
+    function openHistoryEntry(entry: any, play = false) {
+        openBook(entry.book, [entry.chapter], [entry.verse])
+        if (play) playWhenLoaded = true
+    }
 
     /// AUTOSCROLL ///
 
@@ -519,6 +580,8 @@
     let lastSearchLength = 0
     async function referenceSearch() {
         if (selectAllTimeout) clearTimeout(selectAllTimeout)
+        // every keystroke makes earlier searches outdated (an older "John 3" must not select the whole chapter after "John 3:16")
+        const searchId = ++referenceSearchId
 
         // if search value ends with any number, unfreeze
         if (/\d$/.test(searchValue) || searchValue.length < (freezeInput?.length || 0)) {
@@ -538,6 +601,9 @@
         }
         lastSearchLength = searchValue.length
 
+        // still typing a book name that fits several books ("Y", "Yo"...): wait for more letters
+        if (isAmbiguousBookPrefix(searchValue, books, $customScriptureBooks[previewBibleId] || [])) return
+
         const multiReference = await parseMultiChapterReference(searchValue)
         if (multiReference) {
             // normalize the search box so it reflects the exact selection the user will get
@@ -551,32 +617,49 @@
 
         if (result.autocompleted) searchValue = result.autocompleted
 
-        if (result.book) {
+        if (result.book && !result.chapter) {
             // BOOK
+            // keep a space after the completed name, so the space typed next isn't lost ("Mat 5" -> "Matthew 5")
+            if (result.autocompleted && !searchValue.endsWith(" ")) searchValue += " "
             openBook(result.book)
 
             // prevent inputs right after auto complete
-            if (!result.chapter) {
-                freezeInput = searchValue
-                freezeTimeout = setTimeout(() => (freezeInput = null), 1500)
-            }
+            freezeInput = searchValue
+            freezeTimeout = setTimeout(() => (freezeInput = null), 1500)
+            return
         }
 
         if (result.chapter) {
-            // CHAPTER
-            openChapter([result.chapter])
+            // CHAPTER & VERSES, loaded in one go (separate calls raced each other while the book was still loading)
+            // verse numbers are read from the typed text: the Bible only reports them once the chapter is loaded
+            const typedVerses = getTypedVerses(searchValue)
+            const verses = typedVerses.length ? [typedVerses] : result.verses.length ? [result.verses] : undefined
+            await openBook(result.book || activeReference.book || 1, [result.chapter], verses)
 
-            // VERSES
-            if (result.verses.length) {
-                if (splittedVerses) {
-                    openVerse([splittedVerses.filter((a) => result.verses.includes(a.number)).map((a) => a.id)])
-                } else {
-                    openVerse([result.verses])
-                }
-            } else {
-                selectAllTimeout = setTimeout(selectAllVerses)
+            // no verses typed: select the whole chapter once typing pauses (not while "John 3:" becomes "John 3:16")
+            if (!verses && searchId === referenceSearchId) {
+                selectAllTimeout = setTimeout(async () => {
+                    if (searchId !== referenceSearchId) return
+                    await tick()
+                    selectAllVerses()
+                }, 700)
             }
         }
+    }
+
+    // "John 3:16" -> [16], "Gen 1:1-3" -> [1, 2, 3], "Ps 23:1,4" -> [1, 4]
+    function getTypedVerses(value: string): number[] {
+        const match = value.match(/:\s*([\d,\s-]*\d)\s*$/)
+        if (!match) return []
+
+        const verses: number[] = []
+        for (const part of match[1].split(",")) {
+            const [start, end] = part.split("-").map((a) => Number(a.trim()))
+            if (!start) continue
+            const last = end && end >= start && end - start < 200 ? end : start
+            for (let v = start; v <= last; v++) if (!verses.includes(v)) verses.push(v)
+        }
+        return verses
     }
 
     type MultiReference = {
@@ -905,6 +988,21 @@
     }
 
     $: reference = getReference({ data, activeReference })
+
+    // the selected verses, as an entry for the service list
+    $: currentEntry = workspace ? getCurrentEntry(reference, splittedVerses) : null
+    function getCurrentEntry(label: string, _updater: any): ScriptureEntry | null {
+        const selected = activeReference.verses[activeReference.verses.length - 1] || []
+        if (!activeReference.book || !activeReference.chapters.length || !selected.length || !data[previewBibleId]?.bookData) return null
+
+        const ids = selected.map((id) => id.toString())
+        const text = splittedVerses
+            .filter((v) => ids.includes(v.id.toString()))
+            .map((v) => v.text)
+            .join(" ")
+
+        return { id: previewBibleId, book: activeReference.book, chapter: activeReference.chapters[0], verse: [...selected], reference: label.trim(), text }
+    }
     function getReference(_updater: any) {
         const book = data[previewBibleId]?.bookData?.name || ""
         const referenceDivider = $scriptureSettings.referenceDivider || ":"
@@ -941,7 +1039,7 @@
 <svelte:window on:keydown={keydown} on:mouseup={mouseup} />
 
 <div class="scroll" style="flex: 1;overflow-y: auto;">
-    <div class="main scripture">
+    <div class="main scripture" class:workspace>
         {#if !previewBibleId || $notFound.bible?.includes(previewBibleId) || !$scriptures[previewBibleId] || apiError}
             <Center faded>
                 <T id="error.bible{apiError ? '_api' : ''}" />
@@ -952,7 +1050,7 @@
                     {#each contentSearchResults as match}
                         <span
                             class="verse"
-                            class:showAllText={$resized.rightPanelDrawer <= 5}
+                            class:showAllText={workspace || $resized.rightPanelDrawer <= 5}
                             on:dblclick={() => {
                                 openBook(match.book, [match.chapter], [[match.verse.number]])
                                 playWhenLoaded = true
@@ -974,11 +1072,8 @@
                     {#each currentHistory as verse}
                         <span
                             class="verse"
-                            class:showAllText={$resized.rightPanelDrawer <= 5}
-                            on:dblclick={() => {
-                                openBook(verse.book, [verse.chapter], [verse.verse])
-                                playWhenLoaded = true
-                            }}
+                            class:showAllText={workspace || $resized.rightPanelDrawer <= 5}
+                            on:dblclick={() => openHistoryEntry(verse, true)}
                             data-title={formatBibleText(verse.text)}
                         >
                             <span style="width: 250px;text-align: start;color: var(--text);" class="v">{verse.reference}</span>{@html formatBibleText(verse.text, true)}
@@ -1059,7 +1154,7 @@
                                 <span
                                     id={content.id.toString()}
                                     class="verse"
-                                    class:showAllText={$resized.rightPanelDrawer <= 5}
+                                    class:showAllText={workspace || $resized.rightPanelDrawer <= 5}
                                     class:isActive
                                     class:collection-verse={isCollection && $scriptureMode !== "grid"}
                                     data-title="{text}<br><br>{translateText('tooltip.scripture')}"
@@ -1092,6 +1187,9 @@
                                             </div>
                                         {:else}
                                             {@html text}
+                                            {#if compareTexts[id] && subverse <= 1}
+                                                <span class="compareText" title={compareName}>{@html formatBibleText(compareTexts[id], true)}</span>
+                                            {/if}
                                         {/if}
                                     {/if}
                                 </span>
@@ -1108,6 +1206,10 @@
                     </div>
                 </div>
             </div>
+        {/if}
+
+        {#if workspace}
+            <ScriptureSidePanel {activeReference} {currentEntry} isLive={isActiveInOutput} on:open={(e) => openHistoryEntry(e.detail)} on:play={(e) => openHistoryEntry(e.detail, true)} />
         {/if}
     </div>
 </div>
@@ -1157,11 +1259,11 @@
 {/if}
 
 {#if contentSearchFieldActive}
-    <FloatingInputs>
+    <FloatingInputs style={workspace ? "right: calc(var(--side-width, 240px) + 10px);" : ""}>
         <TextInput placeholder={translateText("scripture.search")} value={contentSearchValue} on:input={searchValueChanged} on:change={searchInBible} style="width: 300px;border-radius: 20px;" autofocus />
     </FloatingInputs>
 {:else if $scriptureMode !== "grid" || $resized.rightPanelDrawer > 5}
-    <FloatingInputs arrow let:open>
+    <FloatingInputs arrow let:open style={workspace ? "right: calc(var(--side-width, 240px) + 10px);" : ""}>
         {#if open || isActiveInOutput}
             <MaterialButton disabled={activeReference.book?.toString() === "1" && !!activeReference.chapters.find((a) => a.toString() === "1") && !!activeReference.verses[0]?.find((a) => a.toString() === "1")} title="{translateText('preview._previous_slide')} [Ctrl+Arrow Left]" on:click={() => _moveSelection(true)}>
                 <Icon size={1.3} id="previous" white={!isActiveInOutput} />
@@ -1181,7 +1283,7 @@
             <Icon size={1.3} id={$scriptureMode === "grid" ? "grid" : "list"} white />
         </MaterialButton>
 
-        {#if open || $scriptureHistoryUsed}
+        {#if !workspace && (open || $scriptureHistoryUsed || currentHistory.length)}
             <div class="divider" />
 
             <MaterialButton
@@ -1200,6 +1302,18 @@
         <MaterialButton title="scripture.search [Ctrl+B]" on:click={() => (contentSearchFieldActive = true)}>
             <Icon size={1.1} id="search" white />
         </MaterialButton>
+
+        {#if !workspace}
+            <MaterialButton
+                title="scripture.open_workspace [Ctrl+Shift+B]"
+                on:click={() => {
+                    activePage.set("show")
+                    scriptureWorkspace.set(true)
+                }}
+            >
+                <Icon size={1.1} id="expand" white />
+            </MaterialButton>
+        {/if}
     </FloatingInputs>
 {/if}
 
@@ -1317,6 +1431,37 @@
         opacity: 0.7;
         font-size: 0.8em;
         font-style: italic;
+    }
+
+    /* WORKSPACE (middle area) */
+
+    .main span.compareText {
+        display: block;
+        margin: 4px 0 2px 55px;
+        padding: 0 0 0 10px;
+        border-inline-start: 2px solid var(--secondary);
+        font-size: 0.9em;
+        opacity: 0.75;
+        white-space: initial;
+        background-color: transparent !important;
+    }
+
+    /* leave room for the history column */
+    .main.workspace > .list,
+    .main.workspace > .grid,
+    .main.workspace > .verses {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+    }
+
+    .main.workspace span.verse {
+        font-size: 1.15em;
+        line-height: 1.45;
+    }
+    .main.workspace .books span,
+    .main.workspace .chapters span {
+        font-size: 1.05em;
     }
 
     /* LIST MODE */

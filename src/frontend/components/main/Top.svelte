@@ -1,6 +1,8 @@
 <script type="ts">
     import { slide } from "svelte/transition"
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, drawSettings, drawTool, os, outputDisplay, outputs, paintCache, profiles, saved, settingsTab, shows } from "../../stores"
+    import { activeEdit, activePage, activePopup, activeProfile, activeProject, activeShow, cloudUsers, dictionary, disabledServers, drawSettings, drawTool, os, outputDisplay, outputs, overlayLive, paintCache, popupData, profiles, saved, settingsTab, shows, special } from "../../stores"
+    import { toggleOverlayLive } from "../../utils/overlayTalk"
+    import { obsState } from "../../utils/obs"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
     import Icon from "../helpers/Icon.svelte"
@@ -108,6 +110,7 @@
     </span>
     <span>
         <TopButton id="show" />
+        <TopButton id="scripture" />
         <TopButton id="edit" disabled={editDisabled} />
         <TopButton id="stage" />
     </span>
@@ -115,6 +118,34 @@
         <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel />
         {#if !settingsDisabled}
             <TopButton id="settings" hideLabel />
+        {/if}
+
+        <!-- OBS control: status, opens the OBS window (stream, recording, scenes) -->
+        {#if $special.obs?.enabled}
+            <Button
+                id="obs_button"
+                title={translateText("obs.button_title", $dictionary)}
+                on:click={() => {
+                    popupData.set({ id: "obs" })
+                    activePopup.set("connect")
+                }}
+                class="obs_button {$obsState.status}"
+            >
+                <span class="obs_dot" />
+                <span class="obs_label">OBS</span>
+                {#if $obsState.streaming}<span class="obs_live">LIVE</span>{/if}
+                {#if $obsState.recording}<span class="obs_live rec">REC</span>{/if}
+            </Button>
+        {/if}
+
+        <!-- stream overlay (OBS): the church screens are not affected -->
+        {#if $disabledServers.overlay === false}
+            <Button id="overlay_live_button" title={translateText(`menu.${$overlayLive ? "_title_overlay_off" : "_title_overlay_on"} [Ctrl+Shift+O]`, $dictionary)} on:click={toggleOverlayLive} class="overlay_live {$overlayLive ? 'on' : 'off'}" red={$overlayLive}>
+                <Icon id="record" size={1.3} white />
+                {#if $overlayLive}
+                    <span class="on_air"><T id="menu.on_air" /></span>
+                {/if}
+            </Button>
         {/if}
 
         <!-- <MaterialButton id="output_window_button" class="context #output display {$outputDisplay ? 'on' : 'off'}" title="menu.{$outputDisplay ? (confirm ? 'again_confirm' : '_title_display_stop') : '_title_display'} [Ctrl+O]" style={$outputDisplay || disableClick ? "" : "border-bottom: 2px solid var(--secondary);"} on:click={toggleOutput} disabled={(!$outputDisplay && !physicalOutputWindows.length) || disableClick} red={$outputDisplay}>
@@ -200,6 +231,60 @@
         display: flex;
         justify-content: center;
         min-width: 60px;
+    }
+
+    div :global(button.obs_button) {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 12px;
+        font-weight: 700;
+    }
+    .obs_dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background-color: var(--text);
+        opacity: 0.35;
+    }
+    div :global(button.obs_button.connected .obs_dot) {
+        background-color: var(--connected, #27a827);
+        opacity: 1;
+    }
+    div :global(button.obs_button.connecting .obs_dot) {
+        background-color: #e6a700;
+        opacity: 1;
+    }
+    div :global(button.obs_button.error .obs_dot) {
+        background-color: var(--red, #ff3232);
+        opacity: 1;
+    }
+    .obs_live {
+        font-size: 0.75em;
+        padding: 1px 5px;
+        border-radius: 3px;
+        background-color: #d80000;
+        color: #fff;
+        letter-spacing: 0.04em;
+    }
+
+    div :global(button.overlay_live) {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        min-width: 50px;
+        padding: 0 12px;
+    }
+    div :global(button.overlay_live.off) {
+        opacity: 0.7;
+    }
+    .on_air {
+        font-size: 0.85em;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        white-space: nowrap;
     }
 
     .unsaved {

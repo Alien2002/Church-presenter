@@ -6,6 +6,7 @@
     import { activePage, activePopup, activeShow, activeTriggerFunction, cloudSyncData, companion, connections, contentProviderData, disabledServers, maxConnections, outputs, popupData, ports, projectTemplates, providerConnections, serverData, special } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { contentProviderSync } from "../../../utils/startup"
+    import { updateObsSettings } from "../../../utils/obs"
     import { keysToID, sortByName } from "../../helpers/array"
     import Icon from "../../helpers/Icon.svelte"
     import { checkWindowCapture } from "../../helpers/output"
@@ -57,6 +58,14 @@
         }
     }
 
+    function toggleObs(e: any) {
+        updateObsSettings({ enabled: e.detail })
+        if (e.detail) {
+            popupData.set({ ip, id: "obs" })
+            activePopup.set("connect")
+        }
+    }
+
     function toggleCompanion(e: any) {
         let value = e.detail
 
@@ -91,6 +100,9 @@
         { id: "controller", name: "ControlShow", icon: "connection", enabledByDefault: false },
         // ...(($special.optimizedMode && $disabledServers.output_stream !== false) ? [] : [{ id: "output_stream", name: "OutputShow", icon: "stage", enabledByDefault: false }]),
         { id: "output_stream", name: "OutputShow", icon: "stage", enabledByDefault: false },
+        { id: "overlay", name: "Stream overlay", icon: "scripture", enabledByDefault: false },
+        // OBS control (obs-websocket), settings in special.obs
+        { id: "obs", name: "OBS", icon: "record", enabledByDefault: false },
         // Bitfocus Companion (WebSocket/REST)
         { id: "companion", name: "API", icon: "companion", enabledByDefault: false, url: "https://freeshow.app/docs/companion" }
         // { id: "rest", name: "REST Listener", icon: "companion", enabledByDefault: false, url: "https://freeshow.app/docs/api" },
@@ -163,7 +175,7 @@
 </script>
 
 {#each servers as server}
-    {@const disabled = server.id === "companion" ? $companion?.enabled !== true : server.enabledByDefault ? $disabledServers[server.id] === true : $disabledServers[server.id] !== false}
+    {@const disabled = server.id === "companion" ? $companion?.enabled !== true : server.id === "obs" ? $special.obs?.enabled !== true : server.enabledByDefault ? $disabledServers[server.id] === true : $disabledServers[server.id] !== false}
     {@const connections = Object.keys($connections[server.id.toUpperCase()] || {})?.length || 0}
 
     <InputRow>
@@ -182,6 +194,8 @@
 
                 {#if server.id === "companion"}
                     <span style="opacity: 0.5;font-size: 0.7em;margin-left: 5px;">WebSocket/REST/OSC/Companion</span>
+                {:else if server.id === "obs"}
+                    <span style="opacity: 0.5;font-size: 0.7em;margin-left: 5px;">{translateText("obs.subtitle")}</span>
                 {/if}
                 {#if connections}
                     <span style="opacity: 0.5;font-size: 0.7em;margin-left: 5px;">{connections}</span>
@@ -197,6 +211,8 @@
 
         {#if server.id === "companion"}
             <MaterialToggleSwitch label="" checked={$companion?.enabled === true} on:change={toggleCompanion} />
+        {:else if server.id === "obs"}
+            <MaterialToggleSwitch label="" checked={$special.obs?.enabled === true} on:change={toggleObs} />
         {:else}
             <MaterialToggleSwitch label="" checked={server.enabledByDefault ? $disabledServers[server.id] !== true : $disabledServers[server.id] === false} on:change={(e) => toggleServer(e, server.id)} />
         {/if}

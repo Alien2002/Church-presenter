@@ -56,6 +56,7 @@ export type SaveListSettings =
     | "eqPresets"
     | "effectsLibrary"
     | "special"
+    | "scriptureHistory"
     | "timeline"
     | "timecode"
     | "contentProviderData"

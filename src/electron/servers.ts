@@ -11,7 +11,7 @@ import { publishPort, unpublishPorts } from "./data/bonjour"
 import { toApp } from "./index"
 import { OutputHelper } from "./output/OutputHelper"
 
-type ServerName = "REMOTE" | "STAGE" | "CONTROLLER" | "OUTPUT_STREAM"
+type ServerName = "REMOTE" | "STAGE" | "CONTROLLER" | "OUTPUT_STREAM" | "OVERLAY"
 interface ServerValues {
     port: number
     server: http.Server
@@ -25,7 +25,9 @@ const serverPorts: { [key in ServerName]: number } = {
     REMOTE: 5510,
     STAGE: 5511,
     CONTROLLER: 5512,
-    OUTPUT_STREAM: 5513
+    OUTPUT_STREAM: 5513,
+    // transparent lower third (scripture/lyrics) for OBS & other streaming software (Browser Source)
+    OVERLAY: 5514
     // CAM: 5513,
 }
 

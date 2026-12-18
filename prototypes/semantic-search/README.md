@@ -85,3 +85,30 @@ Pure verse embeddings with a small model are **not good enough on their own** fo
   link is currently retired — worth contacting them.)
 - **Verse-level search as a "more results" fallback** below the curated matches, blended with keyword search.
 - **Try `multilingual-e5-base`** (~280 MB) for better Swahili before deciding on the model.
+
+## In the app
+
+The app's semantic search (Scripture workspace → Semantic) uses both indexes, from `public/semantic/`:
+
+```
+node build-index.mjs          # only if the verse text or model changes (~17 min)
+node export-verses.mjs        # → public/semantic/verses.f16 (23.9 MB float16) + verses.refs (verse references)
+node build-situations.mjs     # after editing situations.json; then copy the topic vectors to public/semantic as before
+```
+
+Sections and keywords (in the app since the section index):
+
+```
+node build-sections.mjs       # needs data/engbsb_usfm (https://ebible.org/Scriptures/engbsb_usfm.zip, has the headings), ~10 min
+                              # → public/semantic/sections.json + sections.f16 (3,086 sections) and verses.txt (keyword matching)
+node eval-search.mjs          # measures the app's ranking (src/.../semanticCore.ts) on test-searches.json → results-search.md
+node eval-search.mjs --tune   # tries ranking weights; --compare shows the searches where setups differ
+```
+
+Results on 54 test searches (top 5 / first): meaning only 46 / 36 → with sections and keywords 48 / 39.
+Stories gain most from section headings, quotes from keywords; Swahili searches are unchanged (they can only match the
+English text by meaning; a Swahili Bible text in the index would be the next step).
+
+Topics are listed before verses only when the best topic clearly matches better (score ≥ 0.90 and ≥ 0.07 above the best
+verse); otherwise verses come first (stories and quotes such as "Jesus walking on water" or "love is patient").
+

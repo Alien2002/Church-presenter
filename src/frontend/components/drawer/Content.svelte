@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { drawerTabsData } from "../../stores"
+    import { activePage, drawerTabsData, scriptureWorkspace } from "../../stores"
+    import Center from "../system/Center.svelte"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Audio from "./audio/Audio.svelte"
@@ -60,7 +61,17 @@
     {:else if id === "templates"}
         <Templates {active} {searchValue} />
     {:else if id === "scripture"}
-        <Scripture {active} bind:searchValue />
+        <!-- only one scripture view at a time (both would react to the same keyboard shortcuts) -->
+        {#if $scriptureWorkspace && $activePage === "show"}
+            <Center>
+                <p style="opacity: 0.6;margin-bottom: 10px;"><T id="scripture.workspace_opened" /></p>
+                <MaterialButton variant="outlined" icon="scripture" on:click={() => scriptureWorkspace.set(false)}>
+                    <T id="scripture.show_in_drawer" />
+                </MaterialButton>
+            </Center>
+        {:else}
+            <Scripture {active} bind:searchValue />
+        {/if}
     {:else if id === "calendar"}
         <Calendar {active} {searchValue} />
     {:else if id === "functions"}

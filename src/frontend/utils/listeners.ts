@@ -2,6 +2,7 @@ import { get } from "svelte/store"
 import { OUTPUT, REMOTE, STAGE } from "../../types/Channels"
 import { AudioPlayer } from "../audio/audioPlayer"
 import { midiInListen } from "../components/actions/midi"
+import { startOverlayListener } from "./overlayTalk"
 import { getAllActiveOutputIds, getAllNormalOutputs } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
 import { getShowCacheId, updateCachedShow, updateCachedShows, updateShowsList } from "../components/helpers/show"
@@ -78,6 +79,9 @@ const debounce = (fn: (...args: any[]) => void, wait: number) => {
 const sendRemoteMixer = debounce(() => send(REMOTE, ["GET_MIXER"], getMixerPayload()), 50)
 
 export function storeSubscriber() {
+    // stream overlay (OBS)
+    startOverlayListener()
+
     shows.subscribe(async (data) => {
         if (await hasNewerUpdate("LISTENER_SHOWS", 200)) return
 

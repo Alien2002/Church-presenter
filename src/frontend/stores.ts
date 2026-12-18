@@ -153,6 +153,7 @@ export const actionHistory: Writable<{ action: string; data: any; time: number; 
 export const audioData: Writable<{ [key: string]: { metadata: ICommonTagsResult } }> = writable({})
 export const customScriptureBooks: Writable<{ [key: string]: string[] }> = writable({})
 export const scriptureHistoryUsed: Writable<boolean> = writable(false)
+export const scriptureWorkspace: Writable<boolean> = writable(false) // scripture opened in the middle area
 export const actionRevealUsed: Writable<boolean> = writable(false)
 export const dynamicValuesRevealUsed: Writable<boolean> = writable(false)
 export const groupsMoreOptionsEnabled: Writable<boolean> = writable(false)
@@ -349,7 +350,9 @@ export const timeline: Writable<{ startTime?: number }> = writable({}) // {}
 export const timecode: Writable<{ type?: "send" | "receive"; mode?: TimecodeMode; framerate?: number; offset?: number; audioOutput?: string; audioInput?: string; midiOutput?: string; midiInput?: string }> = writable({}) // {}
 
 // CONNECTIONS
-export const ports: Writable<{ [key: string]: number }> = writable({ remote: 5510, stage: 5511, controller: 5512, output_stream: 5513 }) // {default}
+export const ports: Writable<{ [key: string]: number }> = writable({ remote: 5510, stage: 5511, controller: 5512, output_stream: 5513, overlay: 5514 }) // {default}
+// stream overlay "on air": not saved, so nothing reaches the stream by accident after a restart
+export const overlayLive: Writable<boolean> = writable(false)
 export const disabledServers: Writable<any> = writable({ remote: false, stage: false, controller: true, output_stream: true }) // {}
 export const serverData: Writable<{ [key: string]: ServerData }> = writable({}) // {}
 export const maxConnections: Writable<number> = writable(10) // 10

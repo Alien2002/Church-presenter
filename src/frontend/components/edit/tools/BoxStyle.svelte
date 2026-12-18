@@ -103,8 +103,16 @@
     $: alignStyle = item?.align ? getStyles(item.align) : {}
 
     $: customValues = {
-        "text-align": lineAlignStyle["text-align"] || "center",
-        "align-items": alignStyle["align-items"] || "center"
+        "text-align": nothingSelected ? sharedValue(allSlideItems, (a) => (a.lines || []).map((line) => getStyles(line.align)["text-align"] || "center")) : lineAlignStyle["text-align"] || "center",
+        "align-items": nothingSelected ? sharedValue(allSlideItems, (a) => [getStyles(a.align || "")["align-items"] || "center"]) : alignStyle["align-items"] || "center"
+    }
+
+    // nothing selected: a change goes to every textbox, so only show a value they all have
+    // (otherwise e.g. "center" looked active while the scripture text was left aligned)
+    $: nothingSelected = !$activeEdit.items.length && allSlideItems.length > 1
+    function sharedValue(items: Item[], getValues: (item: Item) => string[]) {
+        const values = new Set(items.filter((a) => (a.type || "text") === (id || "text")).flatMap(getValues))
+        return values.size === 1 ? [...values][0] : ""
     }
 
     /// SET INPUT VALUES ///

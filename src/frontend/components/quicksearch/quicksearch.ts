@@ -484,6 +484,7 @@ const connectionsList = [
     { id: "stage", name: "StageShow", aliases: ["-Remote"] },
     { id: "controller", name: "ControlShow", aliases: ["-Remote"] },
     { id: "output_stream", name: "OutputShow", aliases: ["-Remote"] },
+    { id: "overlay", name: "Stream overlay", aliases: ["OBS", "Lower third", "Streaming"] },
     { id: "companion", name: "API", aliases: ["Companion", "WebSocket", "REST", "OSC"] }
 ]
 

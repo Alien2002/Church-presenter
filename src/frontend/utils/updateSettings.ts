@@ -89,7 +89,7 @@ import {
 } from "../stores"
 import { OUTPUT } from "./../../types/Channels"
 import type { SaveListSettings, SaveListSyncedSettings } from "./../../types/Save"
-import { maxConnections, outputs, scriptureSettings, scriptures, splitLines, transitionData, volume } from "./../stores"
+import { maxConnections, outputs, scriptureHistory, scriptureSettings, scriptures, splitLines, transitionData, volume } from "./../stores"
 import { checkForUpdates } from "./checkForUpdates"
 import { isMainWindow, startAutosave } from "./common"
 import { setLanguage } from "./language"
@@ -303,6 +303,7 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
     resized: (v: any) => resized.set(v),
     scriptures: (v: any) => scriptures.set(v),
     scriptureSettings: (v: any) => scriptureSettings.set(v),
+    scriptureHistory: (v: any) => scriptureHistory.set(Array.isArray(v) ? v : []),
     slidesOptions: (v: any) => slidesOptions.set(v),
     splitLines: (v: any) => splitLines.set(v),
     templateCategories: (v: any) => templateCategories.set(v),

@@ -20,7 +20,7 @@ import { importFromClipboard } from "../converters/importHelpers"
 import { addSection } from "../converters/project"
 import { requestMain, sendMain } from "../IPC/main"
 import { changeSlidesView } from "../show/slides"
-import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeStage, alertMessage, contextActive, drawer, focusedArea, focusMode, guideActive, media, os, outLocked, outputs, outputSlideCache, projects, quickSearchActive, refreshEditSlide, selected, showRecentlyUsedProjects, showsCache, special, spellcheck, styles, textEditActive, timelineRecordingAction, topContextActive, videosData, volume } from "../stores"
+import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeStage, alertMessage, contextActive, drawer, focusedArea, focusMode, guideActive, media, os, outLocked, outputs, outputSlideCache, projects, quickSearchActive, refreshEditSlide, scriptureWorkspace, selected, showRecentlyUsedProjects, showsCache, special, spellcheck, styles, textEditActive, timelineRecordingAction, topContextActive, videosData, volume } from "../stores"
 import { audioExtensions, imageExtensions, videoExtensions } from "../values/extensions"
 import { drawerTabs } from "../values/tabs"
 import { activeShow } from "./../stores"
@@ -28,6 +28,7 @@ import { hideDisplay, isOutputWindow, togglePanels, triggerFunction } from "./co
 import { send } from "./request"
 import { save } from "./save"
 import { runActionId } from "../components/actions/actions"
+import { toggleOverlayLive } from "./overlayTalk"
 
 const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
 
@@ -54,6 +55,15 @@ const ctrlKeys = {
 }
 
 const shiftCtrlKeys = {
+    // open/close the scripture workspace in the middle area
+    b: () => {
+        if (get(activePage) !== "show") {
+            activePage.set("show")
+            scriptureWorkspace.set(true)
+            return
+        }
+        scriptureWorkspace.update((a) => !a)
+    },
     d: () => (get(activePage) === "show" && get(activeShow) && (get(activeShow)?.type || "show") === "show" ? activePopup.set("next_timer") : ""),
     // t: () => activePopup.set("translate"),
     t: () => {
@@ -70,6 +80,8 @@ const shiftCtrlKeys = {
     },
     f: () => menuClick("focus_mode"),
     n: () => activePopup.set("show"),
+    // stream overlay on/off air
+    o: () => toggleOverlayLive(),
     v: () => changeSlidesView()
 }
 
@@ -208,6 +220,8 @@ export function keydown(e: KeyboardEvent) {
     if (document.activeElement === document.body && !get(special).numberKeys && Object.keys(menus).includes((Number(e.key) - 1).toString())) {
         const menu = menus[Number(e.key) - 1]
         activePage.set(menu)
+        // same as the Show tab (the Scripture tab is the workspace)
+        if (menu === "show") scriptureWorkspace.set(false)
 
         // open edit
         if (menu === "edit" && !get(activeEdit)?.id) {

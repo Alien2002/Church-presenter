@@ -244,3 +244,25 @@ export function resolveReferenceInput(input: string, books: BookEntry[] | null |
 
     return result === input ? null : result
 }
+
+/**
+ * True while the user is still typing a book name that could be the start of more than one book
+ * (e.g. "Y" or "Yo": Yohana, Yoshua, Yona, Yoeli...). The search should then wait for more letters
+ * instead of letting the Bible's own (English-only) book search guess and lock the input.
+ */
+export function isAmbiguousBookPrefix(input: string, books: BookEntry[] | null | undefined, extraNames: string[] = []): boolean {
+    if (!books?.length) return false
+    // only a bare book name being typed: no chapter number yet, no trailing space
+    if (/\d\s*$|\d.*\d|\s$/.test(input) || !/\p{L}/u.test(input)) return false
+    if (/\d/.test(input.replace(/^\s*[1-3]\.?\s*/, ""))) return false
+
+    const key = normalizeBookKey(input)
+    if (!key) return false
+
+    const candidates = new Set<number>()
+    for (const entry of buildIndex(books, extraNames)) {
+        if (entry.key.startsWith(key)) candidates.add(entry.book)
+        if (candidates.size > 1) return true
+    }
+    return false
+}

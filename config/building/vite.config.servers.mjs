@@ -15,6 +15,7 @@ const servers = {
   stage: { typescript: true },
   controller: { typescript: true },
   output_stream: { typescript: true },
+  overlay: { typescript: true },
 }
 
 if (!serverId || !servers[serverId]) {

@@ -35,7 +35,8 @@
 
     $: if (activeScriptureId || $activeScripture.reference) loadScriptureData()
     async function loadScriptureData() {
-        const content = await getActiveScripturesContent()
+        // can fail for a moment while the reference changes (e.g. a chapter the new book doesn't have): the next change reloads it
+        const content = await getActiveScripturesContent().catch((err) => console.warn("Could not load scripture preview:", err))
         if (content?.length) {
             biblesContent = content
             selectedChapters = biblesContent[0]?.chapters || []

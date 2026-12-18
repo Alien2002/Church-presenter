@@ -14,7 +14,7 @@
     import StageLayouts from "./components/stage/StageLayouts.svelte"
     import Resizeable from "./components/system/Resizeable.svelte"
     import Timeline from "./components/timeline/Timeline.svelte"
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, currentWindow, focusMode, loaded, os, projectView, resized, showChangeProfileMenu, showsCache, special, textEditActive } from "./stores"
+    import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, currentWindow, focusMode, loaded, os, projectView, resized, scriptureWorkspace, showChangeProfileMenu, showsCache, special, textEditActive } from "./stores"
     import { DEFAULT_WIDTH } from "./utils/common"
 
     $: page = $activePage
@@ -22,6 +22,13 @@
 
     let previousId = ""
     $: if ($activeShow?.id !== previousId) showOpened()
+
+    // opening a show, media item etc. replaces the scripture workspace in the middle area
+    let workspaceShowId = $activeShow?.id
+    $: if ($activeShow?.id !== workspaceShowId) {
+        workspaceShowId = $activeShow?.id
+        scriptureWorkspace.set(false)
+    }
     function showOpened() {
         if (!$activeShow?.id || $activeShow?.type !== "show") return
 
@@ -58,6 +65,8 @@
             {#if page === "show"}
                 {#if $focusMode}
                     <LazyLoad component={() => import("./components/show/focus/FocusMode.svelte")} show={$focusMode} />
+                {:else if $scriptureWorkspace}
+                    <LazyLoad component={() => import("./components/drawer/bible/ScriptureWorkspace.svelte")} show={$scriptureWorkspace} />
                 {:else}
                     <Show />
                 {/if}

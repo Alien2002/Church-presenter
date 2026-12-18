@@ -21,7 +21,7 @@ import { getItemText } from "../../edit/scripts/textStyle"
 import { clone, removeDuplicates } from "../../helpers/array"
 import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
-import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
+import { getAllNormalOutputs, getFirstActiveOutput, scriptureTextShrinksByDefault, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
@@ -251,6 +251,8 @@ export function sortScriptureSelection(selection: (string | number)[]) {
 
 // OUTPUT
 
+const SCRIPTURE_HISTORY_LIMIT = 300
+
 export async function playScripture() {
     if (get(outLocked)) return
 
@@ -280,9 +282,14 @@ export async function playScripture() {
         }
         // WIP multiple verses, play from another version
 
-        const existingIndex = a.findIndex((a) => JSON.stringify(a) === JSON.stringify(newItem))
+        // the same passage shown again moves to the top (newest last) with a new time
+        const sameKey = (item: any) => JSON.stringify([item.id, item.book, item.chapter, item.verse])
+        const existingIndex = a.findIndex((item) => sameKey(item) === sameKey(newItem))
         if (existingIndex > -1) a.splice(existingIndex, 1)
-        a.push(newItem)
+        a.push({ ...newItem, time: Date.now() })
+
+        // saved with the settings: keep it from growing forever
+        if (a.length > SCRIPTURE_HISTORY_LIMIT) a.splice(0, a.length - SCRIPTURE_HISTORY_LIMIT)
 
         return a
     })
@@ -607,6 +614,12 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
                 line.text = line.text.filter((a) => a.value?.trim())
                 return line
             })
+
+            // long passages shrink to fit the box
+            if (scriptureTextShrinksByDefault(item)) {
+                item.auto = true
+                item.textFit = "shrinkToFit"
+            }
 
             if (index === slides.length - 1) return item
 

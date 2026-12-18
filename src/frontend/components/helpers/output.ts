@@ -926,6 +926,13 @@ function getTextFormatSets(item: Item): TextFormatSets {
     )
 }
 
+// a scripture verse text box ({scripture_text}, {scripture2_text}...) with no text fit option of its own shrinks to fit,
+// so a long passage is never cut off: the font size in the template is then the largest size ("none" keeps it fixed)
+export function scriptureTextShrinksByDefault(templateItem: Item | undefined) {
+    if (!templateItem || templateItem.auto !== undefined || templateItem.textFit !== undefined) return false
+    return /\{scripture\d?_text\}/.test(JSON.stringify(templateItem.lines || []))
+}
+
 export function mergeWithTemplate(slideItems: Item[], templateItems: Item[], addOverflowTemplateItems = false, resetAutoSize = true, templateClicked = false, mode: string = "", customDynamicValues: { [key: string]: string | [string, string][] } = {}) {
     slideItems = clone(slideItems || []).filter(Boolean)
     if (!templateItems.length) return slideItems
@@ -990,6 +997,9 @@ export function mergeWithTemplate(slideItems: Item[], templateItems: Item[], add
         } else if (templateItem.textFit) {
             // Template has textFit but not auto - enable auto (textFit implies auto-sizing)
             if (templateItem.textFit !== "none") item.auto = true
+        } else if (scriptureTextShrinksByDefault(templateItem)) {
+            // scripture verse box without its own option: long passages must not be cut off
+            item.auto = true
         } else if (templateItem.auto === undefined && templateItem.textFit === undefined) {
             // Template defines neither - disable auto-sizing (simple static template)
             item.auto = false
@@ -998,6 +1008,7 @@ export function mergeWithTemplate(slideItems: Item[], templateItems: Item[], add
 
         // Apply textFit if template defines it
         if (templateItem.textFit) item.textFit = templateItem.textFit
+        else if (scriptureTextShrinksByDefault(templateItem)) item.textFit = "shrinkToFit"
         else if (!templateItem.auto) delete item.textFit
         if (templateItem.list) item.list = templateItem.list
         else delete item.list

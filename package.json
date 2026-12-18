@@ -54,6 +54,7 @@
     },
     "devDependencies": {
         "@electron/notarize": "^2.5.0",
+        "@huggingface/transformers": "^3.8.1",
         "@mapbox/node-pre-gyp": "^2.0.0",
         "@playwright/test": "^1.56.1",
         "@rollup/plugin-commonjs": "^28.0.6",
